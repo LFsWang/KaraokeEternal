@@ -8,14 +8,17 @@ import Thumbnails from '../lib/Thumbnails.js'
 
 const log = getLogger('Library')
 
-// derive a short folder label from a media file's location: the innermost
-// folder of relPath, else the media path's own folder name
+// derive folder labels from a media file's location: every folder level of
+// relPath (outermost first; clients show the innermost and search all of
+// them), else the media path's own folder name
 // (split on both separators; rows scanned before relPath normalization may
 // still contain backslashes)
-function getFolder (mediaPath: string, relPath: string): string {
-  const parts = relPath.split(/[\\/]/)
-  if (parts.length > 1) return parts[parts.length - 2]
-  return mediaPath.split(/[\\/]/).filter(Boolean).pop() ?? ''
+function getFolders (mediaPath: string, relPath: string): string[] {
+  const parts = relPath.split(/[\\/]/).slice(0, -1).filter(Boolean)
+  if (parts.length) return parts
+
+  const base = mediaPath.split(/[\\/]/).filter(Boolean).pop()
+  return base ? [base] : []
 }
 
 // one media row of a song, as selected by get()/Media.search
@@ -50,7 +53,7 @@ function buildSongEntity (rows: SongMediaRow[], thumbs: Map<number, number>): So
   return {
     artistId: rep.artistId,
     duration: rep.duration,
-    folder: getFolder(rep.path, rep.relPath),
+    folders: getFolders(rep.path, rep.relPath),
     songId: rep.songId,
     title: rep.title,
     numMedia: rows.length,

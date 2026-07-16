@@ -21,7 +21,12 @@ const getArtistSearcher = createSelector(
 const getSongSearcher = createSelector(
   [getSongs],
   songs => new Searcher(songs.result as unknown as object[], {
-    keySelector: ((songId: number) => songs.entities[songId].title) as unknown as (s: object) => string,
+    // match on the title plus every folder level, so e.g. searching a game
+    // or series name surfaces its songs (the folder chip shows the reason)
+    keySelector: ((songId: number) => [
+      songs.entities[songId].title,
+      ...songs.entities[songId].folders,
+    ]) as unknown as (s: object) => string[],
     threshold: 0.8,
   }),
 )

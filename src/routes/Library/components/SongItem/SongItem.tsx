@@ -19,7 +19,7 @@ interface SongItemProps {
   artist?: string
   title: string
   duration: number
-  folder?: string
+  folders?: string[]
   thumbnail: string | null
   onSongQueue(songId: number): void
   onSongStarClick(songId: number): void
@@ -38,7 +38,7 @@ const SongItem = ({
   artist,
   title,
   duration,
-  folder,
+  folders,
   thumbnail,
   onSongQueue,
   onSongStarClick,
@@ -108,7 +108,12 @@ const SongItem = ({
                 </i>
               )}
             </span>
-            {folder && <FolderChip folder={folder} />}
+            {!!folders?.length && (
+              <FolderChip
+                folder={folders[folders.length - 1]}
+                filterKeywords={filterKeywords}
+              />
+            )}
           </div>
           {artist && <div className={styles.artist}>{artist}</div>}
         </div>

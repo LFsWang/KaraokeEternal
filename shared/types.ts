@@ -7,7 +7,8 @@ export interface Artist {
 export interface Song {
   artistId: number
   duration: number
-  folder: string
+  /** folder levels of the representative media, outermost first; UI shows the last, search matches all */
+  folders: string[]
   songId: number
   /** thumbnail version ("{mediaId}-{mtimeMs}"), or null if the song has no thumbnail */
   thumbnail: string | null
