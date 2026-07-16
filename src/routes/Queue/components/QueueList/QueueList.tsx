@@ -55,7 +55,7 @@ const QueueList = () => {
         {...item}
         artist={artists.entities[songs.entities[item.songId].artistId].name}
         errorMessage={isCurrent && errorMessage ? errorMessage : ''}
-        folders={songs.entities[item.songId].folders}
+        folder={songs.entities[item.songId].folder}
         thumbnail={songs.entities[item.songId].thumbnail}
         isCurrent={isCurrent}
         key={qId}

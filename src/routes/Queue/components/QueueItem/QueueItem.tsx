@@ -20,7 +20,7 @@ const LONG_PRESS_THRESHOLD_MS = 700
 interface QueueItemProps {
   artist: string
   errorMessage: string
-  folders?: string[]
+  folder?: string
   isCurrent: boolean
   isErrored: boolean
   isInfoable: boolean
@@ -50,7 +50,7 @@ interface QueueItemProps {
 const QueueItem = ({
   artist,
   errorMessage,
-  folders,
+  folder,
   isCurrent,
   isErrored,
   isInfoable,
@@ -155,7 +155,7 @@ const QueueItem = ({
             <div className={styles.title}>{title}</div>
             <div className={styles.artist}>
               <span className={styles.artistText}>{artist}</span>
-              {!!folders?.length && <FolderChip folder={folders[folders.length - 1]} />}
+              {folder && <FolderChip folder={folder} />}
             </div>
           </div>
           <div className={clsx(styles.user, isOwner && styles.isOwner)}>

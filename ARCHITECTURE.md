@@ -110,12 +110,18 @@
   remount 重試;**fallback 是 overlay 而非把 img display:none —— lazy 圖片被 display:none
   會沒有 box、永不載入**)與 `src/components/FolderChip`。
 - `SongItem`/`QueueItem` 皆顯示縮圖與資料夾 chip(佇列頭像已改為歌曲縮圖,點歌人名字
-  仍以文字顯示);payload 帶 `folders: string[]`(relPath 全部資料夾層級、外層在前,
-  根目錄 fallback 用媒體路徑資料夾名),chip 顯示最內層,relPath/path 不外洩給 client;
-  `SongInfo` 顯示完整資料夾階層。
-- **資料夾納入搜尋**:`getSearchResults` 的 song searcher keySelector 回傳
-  `[title, ...folders]`(fast-fuzzy 多 key),搜遊戲/作品/品牌名即可找到歌;
-  搜尋結果的 FolderChip 會以 filterKeywords highlight 匹配原因。
+  仍以文字顯示);payload 帶 `folder: string`(代表 media 的 relPath 最內層資料夾,
+  根目錄 fallback 用媒體路徑資料夾名)。**隱私不變量:client 只拿得到 chip 上顯示的
+  這一個資料夾名,relPath/path 不外洩**;`SongInfo`(admin)顯示完整資料夾階層,
+  relPath 的 split 邏輯與 server 共用 `shared/relPath.ts`。
+- **資料夾納入搜尋**(`selectors/songSearch.ts`):song searcher keySelector 回傳
+  `[title, folder]`(fast-fuzzy 多 key),搜遊戲/作品/品牌名即可找到歌。**只索引畫面
+  可見資訊**(設計決策:多副本歌曲的非代表 media 資料夾不納入;根目錄 fallback 名稱
+  可搜,與 chip 顯示一致)。searcher 以 WeakMap 依 slice identity 快取、有搜尋字串才
+  lazy 建構(library push/prefer-toggle 不會在非搜尋時重建 trie)。`returnMatchData`
+  的命中 key(`match.original`)與區間會傳回 UI:命中原因是 folder 時 chip 以 `<mark>`
+  精準標示區間(模糊、大小寫不同的命中也有)。**搜尋大小寫不敏感為設計不變量**
+  (fast-fuzzy `ignoreCase` + query 預先 lowercase;區間已 denormalize 回原字串座標)。
 - `server/lib/cli.ts`:子進程(`KES_CHILD_PROCESS`)直接採用 `KES_ENV_JSON` 不重跑 yargs;
   `main.ts` fork 時 spread `process.env`(否則 scanner 無 PATH 找不到 ffmpeg)。
 

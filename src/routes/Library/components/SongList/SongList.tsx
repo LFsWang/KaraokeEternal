@@ -6,9 +6,11 @@ import { queueSong } from 'routes/Queue/modules/queue'
 import { showSongInfo } from 'store/modules/songInfo'
 import { toggleSongStarred } from 'store/modules/userStars'
 import getSongsStatus from '../../selectors/getSongsStatus'
+import type { FolderMatch } from '../../selectors/songSearch'
 
 interface SongListProps {
   filterKeywords?: string[]
+  folderMatches?: Record<number, FolderMatch>
   showArtist: boolean
   songIds: number[]
 }
@@ -31,6 +33,7 @@ const SongList = (props: SongListProps) => {
       {...songs[songId]}
       artist={props.showArtist ? artists[songs[songId].artistId].name : ''}
       filterKeywords={props.filterKeywords}
+      folderMatch={props.folderMatches?.[songId]}
       isPlayed={played.includes(songId)}
       isUpcoming={upcoming.includes(songId) || current === songId}
       isStarred={starredSongs.includes(songId)}

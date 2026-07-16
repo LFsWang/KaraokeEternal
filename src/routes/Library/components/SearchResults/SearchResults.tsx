@@ -8,6 +8,7 @@ import getSongsStatus from '../../selectors/getSongsStatus'
 import PaddedList from 'components/PaddedList/PaddedList'
 import ArtistItem from '../ArtistItem/ArtistItem'
 import SongList from '../SongList/SongList'
+import type { FolderMatch } from '../../selectors/songSearch'
 import type { ListImperativeAPI, RowComponentProps } from 'react-window'
 import styles from './SearchResults.css'
 
@@ -29,6 +30,7 @@ interface CustomRowProps {
   filterStarred: boolean
   artistsResult: number[]
   songsResult: number[]
+  songFolderMatches: Record<number, FolderMatch>
   expandedArtistResults: number[]
 }
 
@@ -44,6 +46,7 @@ const RowComponent = ({
   filterStarred,
   artistsResult,
   songsResult,
+  songFolderMatches,
   expandedArtistResults,
 }: RowComponentProps<CustomRowProps>) => {
   const { starredSongs } = useAppSelector(state => ensureState(state.userStars))
@@ -102,6 +105,7 @@ const RowComponent = ({
         songIds={songsResult}
         showArtist
         filterKeywords={filterKeywords}
+        folderMatches={songFolderMatches}
       />
     </div>
   )
@@ -112,7 +116,7 @@ const SearchResults = ({ ui }: SearchResultsProps) => {
   const artists = useAppSelector(state => state.artists)
   const expandedArtistResults = useAppSelector(state => state.library.expandedArtistResults)
   const { filterStr, filterStarred } = useAppSelector(state => state.library)
-  const { artistsResult, songsResult } = useAppSelector(getSearchResults)
+  const { artistsResult, songsResult, songFolderMatches } = useAppSelector(getSearchResults)
 
   const listRef = useRef<ListImperativeAPI | null>(null)
   const filterKeywords = filterStr.trim() ? filterStr.trim().toLowerCase().split(' ') : []
@@ -157,6 +161,7 @@ const SearchResults = ({ ui }: SearchResultsProps) => {
         filterKeywords,
         artistsResult,
         songsResult,
+        songFolderMatches,
         expandedArtistResults,
       }}
       rowHeight={rowHeight}

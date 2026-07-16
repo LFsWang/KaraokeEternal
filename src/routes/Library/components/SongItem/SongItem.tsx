@@ -10,6 +10,7 @@ import Icon from 'components/Icon/Icon'
 import SongThumbnail from 'components/SongThumbnail/SongThumbnail'
 import ToggleAnimation from 'components/ToggleAnimation/ToggleAnimation'
 import { formatDuration } from 'lib/dateTime'
+import type { FolderMatch } from '../../selectors/songSearch'
 import styles from './SongItem.css'
 
 let ignoreMouseup = false
@@ -19,7 +20,8 @@ interface SongItemProps {
   artist?: string
   title: string
   duration: number
-  folders?: string[]
+  folder?: string
+  folderMatch?: FolderMatch
   thumbnail: string | null
   onSongQueue(songId: number): void
   onSongStarClick(songId: number): void
@@ -38,7 +40,8 @@ const SongItem = ({
   artist,
   title,
   duration,
-  folders,
+  folder,
+  folderMatch,
   thumbnail,
   onSongQueue,
   onSongStarClick,
@@ -108,12 +111,7 @@ const SongItem = ({
                 </i>
               )}
             </span>
-            {!!folders?.length && (
-              <FolderChip
-                folder={folders[folders.length - 1]}
-                filterKeywords={filterKeywords}
-              />
-            )}
+            {folder && <FolderChip folder={folder} match={folderMatch} />}
           </div>
           {artist && <div className={styles.artist}>{artist}</div>}
         </div>

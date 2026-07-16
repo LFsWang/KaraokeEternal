@@ -7,8 +7,12 @@ export interface Artist {
 export interface Song {
   artistId: number
   duration: number
-  /** folder levels of the representative media, outermost first; UI shows the last, search matches all */
-  folders: string[]
+  /**
+   * chip label: innermost folder of the representative media (root fallback:
+   * the media path's own folder name). the only folder info exposed to
+   * clients — search indexes exactly what the chip shows
+   */
+  folder: string
   songId: number
   /** thumbnail version ("{mediaId}-{mtimeMs}"), or null if the song has no thumbnail */
   thumbnail: string | null

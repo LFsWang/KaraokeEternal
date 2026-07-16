@@ -4,6 +4,7 @@ import Button from 'components/Button/Button'
 import Modal from 'components/Modal/Modal'
 import { formatDuration } from 'lib/dateTime'
 import { closeSongInfo, setPreferredSong } from 'store/modules/songInfo'
+import { getRelPathFolders } from 'shared/relPath'
 import styles from './SongInfo.css'
 
 const SongInfo = () => {
@@ -17,9 +18,7 @@ const SongInfo = () => {
   const mediaDetails = media.result.map((mediaId) => {
     const item = media.entities[mediaId]
     const isPreferred = !!item.isPreferred
-    // split on both separators; rows scanned before relPath normalization
-    // may still contain backslashes
-    const folders = item.relPath.split(/[\\/]/).slice(0, -1)
+    const folders = getRelPathFolders(item.relPath)
 
     return (
       <div key={item.mediaId} className={styles.media}>

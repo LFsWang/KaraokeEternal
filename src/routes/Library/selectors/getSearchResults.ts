@@ -2,6 +2,7 @@ import { ensureState } from 'redux-optimistic-ui'
 import { createSelector } from '@reduxjs/toolkit'
 import { Searcher } from 'fast-fuzzy'
 import { RootState } from 'store/store'
+import { searchSongs, SongSearchResult } from './songSearch'
 
 const getArtists = (state: RootState) => state.artists
 const getSongs = (state: RootState) => state.songs
@@ -10,46 +11,43 @@ const getFilterStarred = (state: RootState) => state.library.filterStarred
 const getStarredArtists = (state: RootState) => ensureState(state.userStars).starredArtists
 const getStarredSongs = (state: RootState) => ensureState(state.userStars).starredSongs
 
-const getArtistSearcher = createSelector(
-  [getArtists],
-  artists => new Searcher(artists.result as unknown as object[], {
-    keySelector: ((artistId: number) => artists.entities[artistId].name) as unknown as (s: object) => string,
-    threshold: 0.8,
-  }),
-)
+// artist searcher, built lazily (only while a filter string exists) and
+// memoized on the slice's identity — same pattern as songSearch.ts
+const artistSearchers = new WeakMap<RootState['artists'], Searcher<object, { threshold: number }>>()
 
-const getSongSearcher = createSelector(
-  [getSongs],
-  songs => new Searcher(songs.result as unknown as object[], {
-    // match on the title plus every folder level, so e.g. searching a game
-    // or series name surfaces its songs (the folder chip shows the reason)
-    keySelector: ((songId: number) => [
-      songs.entities[songId].title,
-      ...songs.entities[songId].folders,
-    ]) as unknown as (s: object) => string[],
-    threshold: 0.8,
-  }),
-)
+function getArtistSearcher (artists: RootState['artists']) {
+  let searcher = artistSearchers.get(artists)
+
+  if (!searcher) {
+    searcher = new Searcher(artists.result as unknown as object[], {
+      keySelector: ((artistId: number) => artists.entities[artistId].name) as unknown as (s: object) => string,
+      threshold: 0.8,
+    })
+    artistSearchers.set(artists, searcher)
+  }
+
+  return searcher
+}
 
 // #1: keyword filters
 const getArtistsByKeyword = createSelector(
-  [getArtists, getFilterStr, getArtistSearcher],
-  (artists, str, searcher) => {
+  [getArtists, getFilterStr],
+  (artists, str) => {
     if (!str) return artists.result
 
-    return searcher.search(str, {
+    return getArtistSearcher(artists).search(str, {
       returnMatchData: true,
     }).map(match => match.item as unknown as number)
   })
 
-const getSongsByKeyword = createSelector(
-  [getSongs, getFilterStr, getSongSearcher],
-  (songs, str, searcher) => {
-    if (!str) return songs.result
+const EMPTY_SEARCH: Pick<SongSearchResult, 'folderMatches'> = { folderMatches: {} }
 
-    return searcher.search(str, {
-      returnMatchData: true,
-    }).map(match => match.item as unknown as number)
+const getSongsByKeyword = createSelector(
+  [getSongs, getFilterStr],
+  (songs, str): SongSearchResult => {
+    if (!str) return { ...EMPTY_SEARCH, result: songs.result }
+
+    return searchSongs(songs, str)
   })
 
 // #2: starred/hidden filters
@@ -64,16 +62,19 @@ const getArtistsByView = createSelector(
 const getSongsByView = createSelector(
   [getSongsByKeyword, getFilterStarred, getStarredSongs],
   (songsWithKeyword, filterStarred, starredSongs) =>
-    songsWithKeyword.filter((songId) => {
+    songsWithKeyword.result.filter((songId) => {
       return filterStarred ? starredSongs.includes(songId) : true
     }),
 )
 
 const getSearchResults = createSelector(
-  [getArtistsByView, getSongsByView],
-  (artistsResult, songsResult) => ({
+  [getArtistsByView, getSongsByView, getSongsByKeyword],
+  (artistsResult, songsResult, { folderMatches }) => ({
     artistsResult,
     songsResult,
+    // why each song matched, when the reason is its folder label; the chip
+    // highlights the range
+    songFolderMatches: folderMatches,
   }),
 )
 
