@@ -107,3 +107,18 @@
   媒體路徑資料夾名),relPath/path 不外洩給 client;`SongInfo` 顯示完整資料夾階層。
 - `server/lib/cli.ts`:子進程(`KES_CHILD_PROCESS`)直接採用 `KES_ENV_JSON` 不重跑 yargs;
   `main.ts` fork 時 spread `process.env`(否則 scanner 無 PATH 找不到 ffmpeg)。
+
+### Docker 發布(2026-07)
+
+- 上游 `radrootllc/karaoke-eternal` 的 Dockerfile **未開源**;本 fork 自建
+  `Dockerfile`(node:24-alpine multi-stage,runtime 加 `ffmpeg`/`tini`/`tzdata`),
+  介面與官方相容:`/config` volume、port 8080、`PUID`/`PGID`(app 在 main.ts 自行
+  setgid/setuid 降權,不需 s6)。
+- `.dockerignore` 要保守:client build 會 import `CHANGELOG.md`(About 頁)與
+  `docs/assets/fonts`(webpack alias),不能整包排除。
+- CI:`.github/workflows/docker.yml` 推 `ghcr.io/lfswang/karaoke-eternal`
+  (linux/amd64;push main → `latest`、tag `v*`、branch、sha)。
+  首次發布後記得到 GitHub Packages 把 package 設為 public,否則另一台裝置要
+  `docker login ghcr.io` 才拉得到。
+- 範例 compose:`docker-compose.example.yml`(媒體掛 `/mnt/karaoke:ro`,
+  縮圖/資料庫都在 `/config`)。

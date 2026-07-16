@@ -1,0 +1,19 @@
+# Example compose file for this fork's image; drop-in compatible with the
+# official radrootllc/karaoke-eternal image (same /config volume, port and
+# PUID/PGID convention). Copy to docker-compose.yml and adjust paths.
+services:
+  karaoke-eternal:
+    container_name: karaoke-eternal
+    image: ghcr.io/lfswang/karaoke-eternal:latest
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=Asia/Taipei
+    volumes:
+      # database + generated thumbnails live here (survives image updates)
+      - /path/to/config:/config
+      # your media library (read-only); add this path in the app's Prefs
+      - /path/to/karaoke/media:/mnt/karaoke:ro
+    ports:
+      - '8080:8080'
+    restart: unless-stopped

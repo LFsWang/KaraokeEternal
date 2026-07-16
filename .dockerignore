@@ -1,0 +1,10 @@
+# NOTE: the client build needs more of the repo than you might expect:
+# CHANGELOG.md (imported by the About page) and docs/assets/fonts (webpack
+# alias), so keep this list conservative
+.git
+.github
+node_modules
+build
+ARCHITECTURE.md
+Dockerfile
+docker-compose.example.yml
