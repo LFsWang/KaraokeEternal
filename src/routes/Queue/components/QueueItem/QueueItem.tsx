@@ -6,7 +6,8 @@ import { useAppDispatch } from 'store/hooks'
 import Button from 'components/Button/Button'
 import ButtonStar from 'components/ButtonStar/ButtonStar'
 import Buttons from 'components/Buttons/Buttons'
-import UserImage from 'components/UserImage/UserImage'
+import FolderChip from 'components/FolderChip/FolderChip'
+import SongThumbnail from 'components/SongThumbnail/SongThumbnail'
 import { requestPlayNext, requestReplay } from 'store/modules/status'
 import { showSongInfo } from 'store/modules/songInfo'
 import { toggleSongStarred } from 'store/modules/userStars'
@@ -19,6 +20,7 @@ const LONG_PRESS_THRESHOLD_MS = 700
 interface QueueItemProps {
   artist: string
   errorMessage: string
+  folder?: string
   isCurrent: boolean
   isErrored: boolean
   isInfoable: boolean
@@ -35,8 +37,8 @@ interface QueueItemProps {
   queueId: number
   songId: number
   starCount: number
+  thumbnail: string | null
   title: string
-  userDateUpdated: number
   userDisplayName: string
   userId: number
   wait?: string
@@ -48,6 +50,7 @@ interface QueueItemProps {
 const QueueItem = ({
   artist,
   errorMessage,
+  folder,
   isCurrent,
   isErrored,
   isInfoable,
@@ -66,8 +69,8 @@ const QueueItem = ({
   queueId,
   songId,
   starCount,
+  thumbnail,
   title,
-  userDateUpdated,
   userDisplayName,
   userId,
   wait,
@@ -137,7 +140,7 @@ const QueueItem = ({
     >
       <div className={styles.content}>
         <div className={clsx(styles.imageContainer, isPlayed && styles.greyed)}>
-          <UserImage userId={userId} dateUpdated={userDateUpdated} />
+          <SongThumbnail className={styles.thumb} songId={songId} version={thumbnail} />
           <div className={styles.waitContainer}>
             {isUpcoming && (
               <div className={clsx(styles.wait, isOwner && styles.isOwner)}>
@@ -150,7 +153,10 @@ const QueueItem = ({
         <div className={clsx(styles.primary, isPlayed && styles.greyed)} translate='no'>
           <div className={styles.innerPrimary}>
             <div className={styles.title}>{title}</div>
-            <div className={styles.artist}>{artist}</div>
+            <div className={styles.artist}>
+              <span className={styles.artistText}>{artist}</span>
+              {folder && <FolderChip folder={folder} />}
+            </div>
           </div>
           <div className={clsx(styles.user, isOwner && styles.isOwner)}>
             {userDisplayName}

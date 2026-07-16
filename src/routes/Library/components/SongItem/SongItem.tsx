@@ -5,7 +5,9 @@ import { useSwipeable } from 'react-swipeable'
 import Button from 'components/Button/Button'
 import ButtonStar from 'components/ButtonStar/ButtonStar'
 import Buttons from 'components/Buttons/Buttons'
+import FolderChip from 'components/FolderChip/FolderChip'
 import Icon from 'components/Icon/Icon'
+import SongThumbnail from 'components/SongThumbnail/SongThumbnail'
 import ToggleAnimation from 'components/ToggleAnimation/ToggleAnimation'
 import { formatDuration } from 'lib/dateTime'
 import styles from './SongItem.css'
@@ -17,6 +19,8 @@ interface SongItemProps {
   artist?: string
   title: string
   duration: number
+  folder?: string
+  thumbnail: string | null
   onSongQueue(songId: number): void
   onSongStarClick(songId: number): void
   onSongInfo(songId: number): void
@@ -34,6 +38,8 @@ const SongItem = ({
   artist,
   title,
   duration,
+  folder,
+  thumbnail,
   onSongQueue,
   onSongStarClick,
   onSongInfo,
@@ -80,22 +86,31 @@ const SongItem = ({
       )}
     >
       <ToggleAnimation toggle={isUpcoming} className={styles.animateGlow}>
+        <SongThumbnail
+          className={styles.thumb}
+          onClick={handleClick}
+          songId={songId}
+          version={thumbnail}
+        />
         <div className={styles.duration}>
           {formatDuration(duration)}
         </div>
         <div onClick={handleClick} className={styles.primary}>
           <div className={styles.title}>
-            {filterKeywords?.length ? <Highlighter autoEscape textToHighlight={title} searchWords={filterKeywords} /> : title}
-            {isAdmin && numMedia > 1 && (
-              <i>
-                {' '}
-                (
-                {numMedia}
-                )
-              </i>
-            )}
-            {artist && <div className={styles.artist}>{artist}</div>}
+            <span className={styles.titleText}>
+              {filterKeywords?.length ? <Highlighter autoEscape textToHighlight={title} searchWords={filterKeywords} /> : title}
+              {isAdmin && numMedia > 1 && (
+                <i>
+                  {' '}
+                  (
+                  {numMedia}
+                  )
+                </i>
+              )}
+            </span>
+            {folder && <FolderChip folder={folder} />}
           </div>
+          {artist && <div className={styles.artist}>{artist}</div>}
         </div>
       </ToggleAnimation>
 

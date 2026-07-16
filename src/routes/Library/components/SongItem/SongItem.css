@@ -38,6 +38,16 @@
   animation: var(--animation-text-shadow-glow);
 }
 
+.thumb {
+  flex-shrink: 0;
+  width: 78px;
+  height: 44px;
+  margin-left: var(--space-xs);
+  border-radius: 2px;
+  font-size: 20px; /* placeholder glyph */
+  cursor: pointer;
+}
+
 .duration {
   color: var(--color-gray-5);
   font-size: 14px;
@@ -56,10 +66,18 @@
 }
 
 .title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
   overflow: hidden;
   color: var(--color-gray-9);
   font-size: 18px;
   line-height: normal;
+}
+
+.titleText {
+  overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
 }
 

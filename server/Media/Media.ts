@@ -2,6 +2,7 @@ import sql from 'sqlate'
 import { db } from '../lib/Database.js'
 import getLogger from '../lib/Log.js'
 import Queue from '../Queue/Queue.js'
+import Thumbnails from '../lib/Thumbnails.js'
 
 const log = getLogger('Media')
 
@@ -30,7 +31,7 @@ class Media {
         INNER JOIN artists USING (artistId)
         INNER JOIN paths USING (pathId)
       WHERE ${whereClause}
-      ORDER BY paths.priority ASC
+      ORDER BY paths.priority ASC, media.mediaId ASC
     `
     const rows = db.all<{ mediaId: number } & Record<string, any>>(String(query), query.parameters)
 
@@ -144,6 +145,13 @@ class Media {
     }
 
     log.info(`cleanup: ${rows.length} queue items for nonexistent songs`)
+
+    // remove thumbnails for nonexistent media
+    {
+      const rows = db.all<{ mediaId: number }>('SELECT mediaId FROM media')
+      const numRemoved = Thumbnails.cleanup(new Set(rows.map(row => row.mediaId)))
+      log.info(`cleanup: ${numRemoved} orphaned thumbnails`)
+    }
 
     log.info('cleanup: vacuuming database')
     db.run('VACUUM')

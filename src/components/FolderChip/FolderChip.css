@@ -1,0 +1,12 @@
+.container {
+  flex-shrink: 0;
+  max-width: 40%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-gray-5);
+  font-size: 12px;
+  background-color: hsl(var(--hue-blue), 30%, 14%);
+  border-radius: 8px;
+  padding: 1px 8px;
+}

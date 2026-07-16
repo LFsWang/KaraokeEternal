@@ -4,8 +4,59 @@ import getLogger from '../lib/Log.js'
 import { performance } from 'perf_hooks'
 import { Song, Artist } from '../../shared/types.js'
 import Media from '../Media/Media.js'
+import Thumbnails from '../lib/Thumbnails.js'
 
 const log = getLogger('Library')
+
+// derive a short folder label from a media file's location: the innermost
+// folder of relPath, else the media path's own folder name
+// (split on both separators; rows scanned before relPath normalization may
+// still contain backslashes)
+function getFolder (mediaPath: string, relPath: string): string {
+  const parts = relPath.split(/[\\/]/)
+  if (parts.length > 1) return parts[parts.length - 2]
+  return mediaPath.split(/[\\/]/).filter(Boolean).pop() ?? ''
+}
+
+// one media row of a song, as selected by get()/Media.search
+interface SongMediaRow {
+  mediaId: number
+  duration: number
+  relPath: string
+  isPreferred: number
+  artistId: number
+  songId: number
+  title: string
+  path: string
+}
+
+// build a client-facing song entity from all of a song's media rows, which
+// MUST be ordered isPreferred DESC, priority ASC, mediaId ASC: the first row
+// is the song's representative media, and the thumbnail comes from the first
+// media that has one (matching the thumbnail endpoint's selection)
+function buildSongEntity (rows: SongMediaRow[], thumbs: Map<number, number>): Song {
+  const rep = rows[0]
+  let thumbnail: string | null = null
+
+  for (const row of rows) {
+    const mtimeMs = thumbs.get(row.mediaId)
+
+    if (mtimeMs !== undefined) {
+      thumbnail = `${row.mediaId}-${Math.round(mtimeMs)}`
+      break
+    }
+  }
+
+  return {
+    artistId: rep.artistId,
+    duration: rep.duration,
+    folder: getFolder(rep.path, rep.relPath),
+    songId: rep.songId,
+    title: rep.title,
+    numMedia: rows.length,
+    thumbnail,
+  }
+}
 
 class Library {
   static cache: {
@@ -30,41 +81,56 @@ class Library {
 
     const startTime = performance.now()
 
-    const SongIdsByArtist = {}
+    const SongIdsByArtist: Record<number, number[]> = {}
     const artists = {
       result: [],
       entities: {},
     }
-    const songs = {
+    const songs: { result: number[], entities: Record<number, Song> } = {
       result: [],
       entities: {},
     }
 
-    // query #1: songs
+    // query #1: songs (one row per media; grouped per song in JS below so the
+    // representative media is deterministic, instead of relying on SQLite's
+    // bare-column-in-GROUP-BY behavior)
     {
       const query = sql`
-        SELECT duration, songs.artistId AS artistId, songs.songId AS songId, songs.title AS title,
-          MAX(isPreferred) AS isPreferred, COUNT(DISTINCT media.mediaId) AS numMedia
+        SELECT media.mediaId AS mediaId, media.duration AS duration, media.relPath AS relPath,
+          media.isPreferred AS isPreferred, songs.artistId AS artistId, songs.songId AS songId,
+          songs.title AS title, paths.path AS path
         FROM media
           INNER JOIN songs USING (songId)
           INNER JOIN paths USING (pathId)
-        GROUP BY songId
-        ORDER BY songs.titleNorm, paths.priority ASC
+        ORDER BY songs.titleNorm, songs.songId, media.isPreferred DESC, paths.priority ASC, media.mediaId ASC
       `
-      const rows = db.all<Song & { isPreferred: number }>(String(query), query.parameters)
+      const rows = db.all<SongMediaRow>(String(query), query.parameters)
+      const thumbs = Thumbnails.getIndex()
 
-      for (const row of rows) {
-        delete row.isPreferred
-        songs.entities[row.songId] = row
-        songs.result.push(row.songId)
+      let group: SongMediaRow[] = []
+
+      const flush = () => {
+        if (!group.length) return
+
+        const song = buildSongEntity(group, thumbs)
+        songs.entities[song.songId] = song
+        songs.result.push(song.songId)
 
         // add to artist's songIds
-        if (typeof SongIdsByArtist[row.artistId] === 'undefined') {
-          SongIdsByArtist[row.artistId] = []
+        if (typeof SongIdsByArtist[song.artistId] === 'undefined') {
+          SongIdsByArtist[song.artistId] = []
         }
 
-        SongIdsByArtist[row.artistId].push(row.songId)
+        SongIdsByArtist[song.artistId].push(song.songId)
+        group = []
       }
+
+      for (const row of rows) {
+        if (group.length && group[0].songId !== row.songId) flush()
+        group.push(row)
+      }
+
+      flush()
     }
 
     // query #2: artists
@@ -104,22 +170,13 @@ class Library {
     const { result, entities } = Media.search({ songId })
     if (!result.length) return {}
 
-    // should be in order of path priority...
-    let media = entities[result[0]]
-
-    // ...but are any preferred?
-    for (const mediaId of result) {
-      if (entities[mediaId].isPreferred) media = entities[mediaId]
-    }
+    // Media.search returns rows in (priority, mediaId) order; stable-sort
+    // preferred first so the representative matches get()'s selection
+    const rows: SongMediaRow[] = result.map(mediaId => entities[mediaId])
+    rows.sort((a, b) => b.isPreferred - a.isPreferred)
 
     return {
-      [songId]: {
-        artistId: media.artistId,
-        duration: media.duration,
-        songId: media.songId,
-        title: media.title,
-        numMedia: result.length,
-      },
+      [songId]: buildSongEntity(rows, Thumbnails.getIndex()),
     }
   }
 

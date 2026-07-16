@@ -10,6 +10,7 @@ import getCdgName from '../../lib/getCdgName.js'
 import Media from '../../Media/Media.js'
 import MetaParser from '../MetaParser/MetaParser.js'
 import Scanner from '../Scanner.js'
+import Thumbnails from '../../lib/Thumbnails.js'
 import IPC from '../../lib/IPCBridge.js'
 import fileTypes from '../../Media/fileTypes.js'
 import { LIBRARY_MATCH_SONG, MEDIA_ADD, MEDIA_REMOVE, MEDIA_UPDATE } from '../../../shared/actionTypes.js'
@@ -19,6 +20,8 @@ const audioExts = Object.keys(fileTypes).filter(ext => fileTypes[ext].mimeType.s
 const searchExts = Object.keys(fileTypes).filter(ext => fileTypes[ext].scan !== false)
 
 class FileScanner extends Scanner {
+  static warnedNoFfmpeg = false
+
   paths: any
   parser: any
 
@@ -95,7 +98,7 @@ class FileScanner extends Scanner {
     return stats
   }
 
-  async process ({ file }, pathId) {
+  async process ({ file, stats }, pathId) {
     let buffer = await fsPromises.readFile(file)
     let mimeType = fileTypes[getExt(file)].mimeType
 
@@ -182,6 +185,7 @@ class FileScanner extends Scanner {
         log.info('  => ok')
       }
 
+      await this.thumbnail(row.mediaId, file, data.format.duration, stats.mtimeMs)
       return { mediaId: row.mediaId, isNew: false }
     } // end if
 
@@ -189,9 +193,31 @@ class FileScanner extends Scanner {
     ;(media as any).dateAdded = Math.round(new Date().getTime() / 1000) // seconds
     log.info('  => new: %s', JSON.stringify(match))
 
+    const mediaId = await (IPC as any).req({ type: MEDIA_ADD, payload: media })
+    await this.thumbnail(mediaId, file, data.format.duration, stats.mtimeMs)
+
     return {
-      mediaId: await (IPC as any).req({ type: MEDIA_ADD, payload: media }),
+      mediaId,
       isNew: true,
+    }
+  }
+
+  async thumbnail (mediaId, file, duration, mtimeMs) {
+    // isFresh compares the thumbnail's mtime to the source's, so a replaced
+    // or edited video gets its thumbnail regenerated
+    if (getExt(file) !== '.mp4' || Thumbnails.isFresh(mediaId, mtimeMs)) return
+
+    if (!await Thumbnails.hasFfmpeg()) {
+      if (!FileScanner.warnedNoFfmpeg) {
+        FileScanner.warnedNoFfmpeg = true
+        log.warn('ffmpeg not found in PATH; skipping thumbnail generation')
+      }
+
+      return
+    }
+
+    if (await Thumbnails.generate({ mediaId, file, duration, mtimeMs })) {
+      log.verbose('  => generated thumbnail')
     }
   }
 

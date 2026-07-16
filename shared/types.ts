@@ -7,7 +7,10 @@ export interface Artist {
 export interface Song {
   artistId: number
   duration: number
+  folder: string
   songId: number
+  /** thumbnail version ("{mediaId}-{mtimeMs}"), or null if the song has no thumbnail */
+  thumbnail: string | null
   title: string
   numMedia: number
 }

@@ -96,6 +96,10 @@ router.all('/:mediaId/prefer', (ctx) => {
   const songId = Media.setPreferred(mediaId, ctx.request.method === 'PUT')
   ctx.status = 200
 
+  // the cached library still has the old representative media (duration,
+  // folder, thumbnail), so make late-connecting clients get a fresh build
+  Library.cache.version = null
+
   // emit (potentially) updated queues to each room
   for (const { room, roomId } of Rooms.getActive(ctx.io)) {
     ctx.io.to(room).emit('action', {
