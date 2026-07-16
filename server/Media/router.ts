@@ -19,8 +19,10 @@ const router = new KoaRouter({ prefix: '/api/media' })
 
 const audioExts = Object.keys(fileTypes).filter(ext => fileTypes[ext].mimeType.startsWith('audio/'))
 
-// stream a media file (any signed-in user; the watch view and remotes
-// stream by mediaId only, so filesystem paths never reach the client)
+// stream a media file; clients stream by mediaId only, so filesystem
+// paths never reach them. admins can stream anything; other signed-in
+// users only media currently queued in their room (all the watch view
+// needs), so a room-password guest can't enumerate the whole library
 router.get('/:mediaId', async (ctx) => {
   const { type } = ctx.query
 
@@ -32,6 +34,15 @@ router.get('/:mediaId', async (ctx) => {
 
   if (Number.isNaN(mediaId) || !type) {
     ctx.throw(422, 'invalid mediaId or type')
+  }
+
+  if (!ctx.user.isAdmin) {
+    const queue = Queue.get(ctx.user.roomId)
+    const isQueued = queue.result.some(queueId => queue.entities[queueId].mediaId === mediaId)
+
+    if (!isQueued) {
+      ctx.throw(403)
+    }
   }
 
   // get media info

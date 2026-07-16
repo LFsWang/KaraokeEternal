@@ -131,12 +131,19 @@
 - 場景:現場電視接主 player,其他螢幕(如 Discord 直播機)開 `/watch` 唯讀跟播;容許秒級延遲。
 - **零新 socket action**:`status`/`queue` slice 本來就是全域廣播(`PLAYER_STATUS` ~1Hz 含
   queueId/isPlaying/position;`QUEUE_PUSH` 含 mediaId),follower 純讀 state 驅動本地 `<video>`:
-  `status.queueId → queue.entities[].mediaId → <video src>`;isPlaying 對應 play/pause;
-  漂移 >2s 才 seek 校正(`SYNC_TOLERANCE`,涵蓋中途加入/replay/緩衝落後)。
+  `status.queueId → queue.entities[].mediaId → <video src>`;isPlaying 對應 play/pause。
+- **兩層同步**(實測穩態 ±0.2s 內):外插 player 即時位置(回報位置 + status 年齡)後算漂移;
+  >1.5s 才 hard seek(帶 `SEEK_LEAD` 補 seek 延遲、5s 冷卻防 stall→seek 風暴,涵蓋中途加入/replay);
+  0.15~1.5s 用 `playbackRate` 微調(±8%,比例增益,瀏覽器保持音高)無感收斂——避免頻繁 seek
+  造成畫面跳動,但開播載入延遲會在幾秒內追平;暫停時直接對齊 `status.position`(靜止畫面
+  seek 不可見),兩邊從同一幀恢復。
 - 元件:`src/routes/Watch/`(WatchView 骨架仿 PlayerView 但不注入 player slices;WatchPlayer
-  純 `<video>` 無 Web Audio/visualizer/去背;WatchUpNow 開場 5s 顯示歌名/歌手/點歌人後淡出)。
-  進頁需點大播放鍵(autoplay 手勢);音量/全螢幕皆本地,不 emit;閒置 3s 藏控制列與游標(利於擷取)。
-- Server 端配合:media 串流 GET 放寬為任何登入使用者(`/prefer` 仍 admin);
+  純 `<video>` 無 Web Audio/visualizer/去背;WatchUpNow 開場 5s 顯示歌名/歌手/點歌人後淡出,
+  show/hide 殼與 player 的 UpNow 共用 `components/AutoHideTransition`)。
+  進頁需點大播放鍵(autoplay 手勢;播放中被瀏覽器擋下會出 RESUME 鍵重取手勢);
+  音量/全螢幕皆本地,不 emit;閒置 3s 藏控制列與游標(利於擷取);導覽列入口開新視窗。
+- Server 端配合:media 串流 GET 開放給登入使用者但**限定自己房間佇列中的 media**
+  (admin 不受限;拿房間密碼的 guest 也無法枚舉整個曲庫);`/prefer` 仍 admin;
   `PLAYER_EMIT_STATUS`/`PLAYER_EMIT_LEAVE` 加 isAdmin 守門(非 admin 永遠不會污染
   `_lastPlayerStatus`/`isPlayerPresent`);serverWorker SPA fallback 加 `watch`。
 - v1 不做:CDG 跟隨(顯示 FORMAT NOT SUPPORTED)、ReplayGain(`video.volume` 無法 >1)、

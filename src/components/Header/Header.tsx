@@ -59,7 +59,8 @@ const Header = React.forwardRef<HTMLDivElement>((_, ref) => {
   const location = useLocation()
   const pathname = location.pathname.replace(/\/$/, '')
   // the watch (follower) view wants the same chromeless header as the player
-  const isPlayer = pathname.endsWith('/player') || pathname.endsWith('/watch')
+  const isWatch = pathname.endsWith('/watch')
+  const isPlayer = pathname.endsWith('/player') || isWatch
 
   const dispatch = useAppDispatch()
   const cancelScan = () => dispatch(requestScanStop())
@@ -69,7 +70,9 @@ const Header = React.forwardRef<HTMLDivElement>((_, ref) => {
       {!isPlayer && isPlayerPresent
         && <UpNext isUpNext={isUpNext} isUpNow={isUpNow} wait={wait} />}
 
-      {(isUpNow || isAdmin)
+      {/* the watch view has its own local-only volume slider; the room-wide
+          PlaybackCtrl next to it invites changing the party's volume by accident */}
+      {(isUpNow || isAdmin) && !isWatch
         && <PlaybackCtrl />}
 
       {isAdmin && !isPlayer

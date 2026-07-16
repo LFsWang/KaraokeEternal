@@ -4,6 +4,7 @@ import { useLocation } from 'react-router'
 import clsx from 'clsx'
 import screenfull from 'screenfull'
 import { requestOptions, requestPause, requestPlay, requestPlayNext, requestVolume } from 'store/modules/status'
+import { requestFullscreen } from 'lib/fullscreen'
 import Button from 'components/Button/Button'
 import VolumeSlider from './VolumeSlider/VolumeSlider'
 import NoPlayer from './NoPlayer/NoPlayer'
@@ -11,12 +12,7 @@ import DisplayCtrl from './DisplayCtrl/DisplayCtrl'
 import styles from './PlaybackCtrl.css'
 import { PlaybackOptions } from 'shared/types'
 
-const handleFullscreen = () => {
-  if (screenfull.isEnabled) {
-    const el = document.getElementById('player-fs-container')
-    screenfull.request(el)
-  }
-}
+const handleFullscreen = () => requestFullscreen('player-fs-container')
 
 const PlaybackCtrl = () => {
   const [isDisplayCtrlVisible, setDisplayCtrlVisible] = useState(false)

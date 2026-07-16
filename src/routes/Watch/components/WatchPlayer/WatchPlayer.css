@@ -73,6 +73,12 @@
 .controlsHidden {
   opacity: 0;
   pointer-events: none;
+
+  /* keep keyboard-focused controls visible and operable */
+  &:focus-within {
+    opacity: 1;
+    pointer-events: auto;
+  }
 }
 
 .volume {

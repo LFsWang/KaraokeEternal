@@ -1,4 +1,4 @@
-import React, { useRef } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { useMatch } from 'react-router'
 import { useAppDispatch, useAppSelector } from 'store/hooks'
 import useResizeObserver from 'use-resize-observer'
@@ -16,6 +16,7 @@ import { clearErrorMessage, setFooterHeight, setHeaderHeight } from 'store/modul
 const CoreLayout = () => {
   const isPlayerRoute = useMatch('/player')
   const isWatchRoute = useMatch('/watch')
+  const isNavVisible = !isPlayerRoute && !isWatchRoute
   const dispatch = useAppDispatch()
   const headerRef = useRef<HTMLDivElement>(null)
   const navRef = useRef<HTMLDivElement>(null)
@@ -30,6 +31,12 @@ const CoreLayout = () => {
     ref: navRef,
   })
 
+  // the resize observer detaches along with the nav bar and never reports a
+  // final 0, so zero the stored height whenever the nav isn't rendered
+  useEffect(() => {
+    if (!isNavVisible) dispatch(setFooterHeight(0))
+  }, [dispatch, isNavVisible])
+
   const ui = useAppSelector(state => state.ui)
   const closeError = () => dispatch(clearErrorMessage())
 
@@ -39,7 +46,7 @@ const CoreLayout = () => {
 
       <Routes />
 
-      {!isPlayerRoute && !isWatchRoute && <Navigation ref={navRef} />}
+      {isNavVisible && <Navigation ref={navRef} />}
 
       <SongInfo />
 

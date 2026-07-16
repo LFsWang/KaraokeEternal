@@ -26,16 +26,14 @@ const Navigation = React.forwardRef<HTMLDivElement>((_, ref) => (
         />
       )}
     </NavLink>
-    <NavLink to='/watch' replace className={({ isActive }) => clsx(isActive && styles.active)}>
-      {({ isActive }) => (
-        <Button
-          icon='PLAY'
-          as='span'
-          animateClassName={styles.btnAnimate}
-          cancelAnimation={!isActive}
-        />
-      )}
-    </NavLink>
+    {/* the follower view opens in its own window so the main app keeps
+        its layout, and the capture/monitor window can go fullscreen */}
+    <a href={`${document.baseURI}watch`} target='_blank' rel='noopener noreferrer'>
+      <Button
+        icon='PLAY'
+        as='span'
+      />
+    </a>
     <NavLink to='/account' replace className={({ isActive }) => clsx(isActive && styles.active)}>
       {({ isActive }) => (
         <Button
