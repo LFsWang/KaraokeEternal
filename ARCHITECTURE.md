@@ -1,0 +1,109 @@
+# Karaoke Eternal 技術架構筆記
+
+> 魔改用架構筆記,基於 2026-07 的 codebase 整理。
+
+## 全貌
+
+```
+┌─────────────────────────── Node.js 主進程 ────────────────────────────┐
+│  main.ts ──動態 import──▶ serverWorker.ts (Koa + socket.io + SQLite 寫入) │
+│     │ fork(IPC)                                                        │
+│     ├──▶ scannerWorker.ts  (媒體掃描,SQLite 唯讀,寫入走 IPC 回主進程)   │
+│     └──▶ watcherWorker.ts  (fs.watch 監看媒體資料夾 → 觸發重掃)          │
+└────────────────────────────────────────────────────────────────────────┘
+                    ▲  HTTP (REST + 媒體串流) / socket.io 單一 'action' 事件
+        ┌───────────┴───────────┬─────────────────────┐
+   手機遙控端 (React SPA)   其他觀眾手機          Player 頁(接電視的瀏覽器,
+   /library /queue /account                      admin 帳號,/player)
+```
+
+**技術棧**:Node 24+(內建 `node:sqlite`)、Koa 3、socket.io 4、React 18 + Redux Toolkit 2、webpack 5、TypeScript。
+
+## 核心慣例:Redux Action 就是通訊協定
+
+- client ↔ server:socket.io 只有一個 `'action'` 事件,payload 是 `{ type, payload, meta }`。
+  type 以 `server/` 開頭的 action 被 `src/store/socketMiddleware.ts` 送往 server;server 廣播的 action 直接 dispatch 進 store。
+- 進程間(main ↔ scanner/watcher):`server/lib/IPCBridge.ts` 同格式,支援 req/res(`_SUCCESS`/`_ERROR` 後綴)。
+- action type 常數集中於 `shared/actionTypes.ts`,共用型別於 `shared/types.ts`。
+- **新增功能的標準路徑:加 actionType → server 模組 `socket.ts` 加 handler → client slice 加 reducer。**
+
+## Server 端(`server/`)
+
+| 模組 | 職責 |
+|---|---|
+| `User` | 登入/JWT(httpOnly cookie `keToken`,無過期時間)、argon2 密碼(相容 bcrypt 自動升級)、頭像 |
+| `Rooms` | 房間 CRUD、密碼、open/closed、role 准入;每房對應 socket.io room `ROOM_ID_<id>` |
+| `Queue` | 點歌佇列,以 `prevQueueId` linked list 維護順序;非 admin 只能動自己的歌 |
+| `Library` | artists+songs 正規化曲庫、帶版本號記憶體 cache(handshake 帶版本避免重推)、star 星號 |
+| `Media` | media 表 CRUD、媒體串流(zip 解壓、`koa-range` 處理 seek)、isPreferred 多版本擇優 |
+| `Scanner` | 子進程掃描:`getFiles` 遞迴 → `music-metadata` 讀 duration/ReplayGain → `MetaParser`(ctx-compose + json-e,資料夾可放 `_kes.v2.json` 自訂)解析檔名 |
+| `Prefs` | 全域偏好(`prefs` 表 key/JSON)、媒體路徑管理、JWT key |
+| `Player` | 無 DB,純轉發:遙控端 `PLAYER_REQ_*` → 房間廣播 `PLAYER_CMD_*` |
+
+- **DB**:SQLite(`node:sqlite`,同步 API),migrations 在 `server/lib/schemas/NNN-name.sql`(`-- Up`/`-- Down`)。
+  主要表:`artists / songs / media / paths / queue / rooms / users / roles / prefs / artistStars / songStars`。
+  寫入集中主進程(WAL),scanner 唯讀,scanner 寫入需求走 IPC(`LIBRARY_MATCH_SONG`、`MEDIA_ADD/UPDATE/REMOVE`)。
+- **角色**:admin / player / standard / guest;JWT payload 簡化為 `isAdmin`/`isGuest`。
+- 掃描完成 → `Media.cleanup()`(孤兒清理 + VACUUM)→ `pushQueuesAndLibrary(io)`。
+
+## Client 端(`src/`)
+
+- 路由(react-router 7,`src/components/App/Routes/Routes.tsx`):
+  - `/library` 曲庫(react-window 虛擬清單 + AlphaPicker;搜尋用 fast-fuzzy,selector 在 `src/routes/Library/selectors/getSearchResults.ts`)
+  - `/queue` 輪唱佇列(client 端 `getRoundRobinQueue` selector 重排成每人輪流 + FLIP 動畫)
+  - `/account` 登入 / first-run / admin 管理(Rooms/Users/Prefs)
+  - `/player` 播放器(lazy load,僅 admin,動態注入 `player`/`playerVisualizer` slices)
+- **Store**(`src/store/`):RTK 2 `combineSlices` + lazy inject。
+  - `redux-optimistic-ui`:只包 `queue`、`userStars`(讀取需 `ensureState()`);socketMiddleware 依 server ack 附 COMMIT/REVERT。
+  - `redux-persist`:只存 `user` slice。
+  - `redux-throttle`:搜尋 350ms、音量/選項 200ms、player 狀態回報 1s。
+- **CSS Modules**(webpack 規則排除 `*global.css`)+ 單一深色主題(`src/styles/variables.css` 以 `--hue-blue`/`--hue-pink` 推導)。
+
+## 播放器媒體管線(`src/routes/Player/`)
+
+- 格式分派(`components/Player/Player.tsx`):
+  - `cdg` → `CDGPlayer`(cdgraphics 渲染 canvas,以 `<audio>.currentTime` 同步,forceKey 去背 + backdrop)
+  - `mp4` → `MP4Player`(一般 `<video>`)或 `MP4AlphaPlayer`(gl-chromakey WebGL 去背,由 path prefs `isVideoKeyingEnabled` 決定)
+- 音訊統一走 Web Audio:`createMediaElementSource` → GainNode(音量 × ReplayGain)→ destination;同 source 分接 butterchurn 視覺化。
+- 遠端指令:play / pause / next / replay / volume / options(cdgAlpha、cdgSize、mp4Alpha、visualizer)。無 pitch/tempo。
+- Player 每 1s 回報 `PLAYER_EMIT_STATUS` → server 記錄並廣播 `PLAYER_STATUS`。
+- 媒體串流:`GET /api/media/:mediaId?type=cdg|audio|video`(admin only);client 不知道 relPath。
+
+## 點歌資料流
+
+1. Library 點歌 → dispatch `server/QUEUE_ADD`(`meta.isOptimistic`)
+2. socketMiddleware:本地樂觀插入 + emit;server 驗證寫 DB → ack → 房間廣播 `QUEUE_PUSH`(整包權威資料)
+3. 各 client 整包覆蓋;player 在等歌時自動接播
+
+## 開發
+
+- `npm run dev`(tsx watch,port 3000,webpack HMR 掛同一 Koa)
+- `npm test`(vitest)/ `npm run typecheck` / `npm run lint`
+- DB 檔:`{KES_PATH_DATA}/database.sqlite3`
+
+## 魔改功能(fork 新增)
+
+### 歌曲縮圖(2026-07,經 code review 重構)
+
+- `server/lib/Thumbnails.ts`:掃描時用系統 ffmpeg 抽 mp4 影格(25% 處,480px 寬 jpg)。
+  存於 `{KES_PATH_DATA}/thumbnails/{mediaId}.jpg`(可用 `KES_PATH_THUMBNAILS` 覆寫)——
+  **刻意放在媒體庫外**,因為媒體資料夾會被同步工具鏡像、外來檔案會被清除。
+  tmp+rename 原子寫入、ffmpeg 60s timeout;縮圖 mtime 蓋成來源檔 mtime,`isFresh()` 以此
+  判斷新鮮度(容差 2s,遷就粗粒度檔案系統)→ 來源檔更新會自動重生成、重掃冪等。
+- `FileScanner.thumbnail()`:新增/既有 media 都補縮圖;無 ffmpeg 只警告一次不中斷。
+- **縮圖版本化**:`Library.get()`/`getSong()` 在 songs payload 附 `thumbnail: "{mediaId}-{mtimeMs}" | null`
+  (`Thumbnails.getIndex()` 一次讀目錄建索引);client URL 帶 `?v=`,endpoint 回
+  `Cache-Control: private, max-age=86400, immutable`。無縮圖的歌 client 不發請求。
+- `Library.get()` 改為一列一 media + JS 分組(`buildSongEntity`),代表 media 依
+  isPreferred DESC → path priority → mediaId 決定,與 thumbnail endpoint 的選擇一致;
+  `Media.setPreferred` 後會 invalidate library cache。
+- `GET /api/song/:songId/thumbnail`(`server/Library/router.ts`):任何登入使用者可用;
+  先 open 再串流(檔案可能被並行清理);`Media.cleanup()` 清孤兒縮圖與過期 tmp。
+- 共用元件 `src/components/SongThumbnail`(loading/error 狀態,version 變更以 key 觸發
+  remount 重試;**fallback 是 overlay 而非把 img display:none —— lazy 圖片被 display:none
+  會沒有 box、永不載入**)與 `src/components/FolderChip`。
+- `SongItem`/`QueueItem` 皆顯示縮圖與資料夾 chip(佇列頭像已改為歌曲縮圖,點歌人名字
+  仍以文字顯示);`folder` 由 payload 提供(relPath 最內層資料夾,根目錄 fallback 用
+  媒體路徑資料夾名),relPath/path 不外洩給 client;`SongInfo` 顯示完整資料夾階層。
+- `server/lib/cli.ts`:子進程(`KES_CHILD_PROCESS`)直接採用 `KES_ENV_JSON` 不重跑 yargs;
+  `main.ts` fork 時 spread `process.env`(否則 scanner 無 PATH 找不到 ffmpeg)。
