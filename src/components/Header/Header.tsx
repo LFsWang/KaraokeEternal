@@ -57,7 +57,9 @@ const Header = React.forwardRef<HTMLDivElement>((_, ref) => {
   const wait = useAppSelector(getUserWait)
 
   const location = useLocation()
-  const isPlayer = location.pathname.replace(/\/$/, '').endsWith('/player')
+  const pathname = location.pathname.replace(/\/$/, '')
+  // the watch (follower) view wants the same chromeless header as the player
+  const isPlayer = pathname.endsWith('/player') || pathname.endsWith('/watch')
 
   const dispatch = useAppDispatch()
   const cancelScan = () => dispatch(requestScanStop())

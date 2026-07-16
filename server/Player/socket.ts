@@ -63,6 +63,10 @@ const ACTION_HANDLERS = {
     })
   },
   [PLAYER_EMIT_STATUS]: (sock, { payload }) => {
+    // only admins can act as a player; followers (/watch) and other
+    // clients must never pollute _lastPlayerStatus / isPlayerPresent
+    if (!sock.user.isAdmin) return
+
     // so we can tell the room when players leave and
     // relay last known player status on client join
     sock._lastPlayerStatus = payload
@@ -73,6 +77,8 @@ const ACTION_HANDLERS = {
     })
   },
   [PLAYER_EMIT_LEAVE]: (sock) => {
+    if (!sock.user.isAdmin) return
+
     sock._lastPlayerStatus = null
 
     // any players left in room?

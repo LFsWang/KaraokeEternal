@@ -1,0 +1,87 @@
+.container {
+  position: relative;
+  background: #000;
+}
+
+/* hide the cursor while sitting idle (clean capture for streaming) */
+.idle {
+  cursor: none;
+}
+
+.video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-family-custom);
+}
+
+.message {
+  position: static !important;
+}
+
+.startButton {
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  color: var(--btn-primary-bg-color);
+
+  &:focus-visible {
+    outline: var(--focus-outline);
+  }
+
+  svg {
+    width: 25vh;
+    height: 25vh;
+    filter: var(--drop-shadow-filter);
+  }
+}
+
+.startLabel {
+  font-family: var(--font-family-custom);
+  font-size: 4vh;
+  color: var(--text-color);
+  text-shadow: 1px 1px 5px #000;
+}
+
+.controls {
+  position: absolute;
+  right: 1em;
+  bottom: 1em;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.25em 0.75em;
+  background-color: var(--chrome-bg-color);
+  border: 1px solid var(--chrome-border-color);
+  border-radius: var(--border-radius);
+  opacity: 1;
+  transition: opacity 0.3s ease;
+}
+
+.controlsHidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.volume {
+  display: flex;
+  align-items: center;
+  width: 200px;
+}
+
+.btn {
+  color: var(--transport-btn-bg-color);
+  filter: var(--transport-btn-filter);
+}

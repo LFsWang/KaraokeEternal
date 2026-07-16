@@ -19,11 +19,12 @@ const router = new KoaRouter({ prefix: '/api/media' })
 
 const audioExts = Object.keys(fileTypes).filter(ext => fileTypes[ext].mimeType.startsWith('audio/'))
 
-// stream a media file
+// stream a media file (any signed-in user; the watch view and remotes
+// stream by mediaId only, so filesystem paths never reach the client)
 router.get('/:mediaId', async (ctx) => {
   const { type } = ctx.query
 
-  if (!ctx.user.isAdmin) {
+  if (ctx.user.userId === null) {
     ctx.throw(401)
   }
 

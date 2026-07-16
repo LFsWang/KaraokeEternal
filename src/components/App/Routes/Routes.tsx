@@ -7,6 +7,7 @@ import LibraryView from 'routes/Library/views/LibraryView'
 import QueueView from 'routes/Queue/views/QueueView'
 
 const PlayerView = React.lazy(() => import('routes/Player/views/PlayerView'))
+const WatchView = React.lazy(() => import('routes/Watch/views/WatchView'))
 
 const AppRoutes = () => (
   <Routes>
@@ -32,6 +33,14 @@ const AppRoutes = () => (
       element={(
         <RequireAuth path='/player' redirectTo='/account'>
           <PlayerView />
+        </RequireAuth>
+      )}
+    />
+    <Route
+      path='/watch'
+      element={(
+        <RequireAuth path='/watch' redirectTo='/account'>
+          <WatchView />
         </RequireAuth>
       )}
     />

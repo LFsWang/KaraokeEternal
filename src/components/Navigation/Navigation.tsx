@@ -26,6 +26,16 @@ const Navigation = React.forwardRef<HTMLDivElement>((_, ref) => (
         />
       )}
     </NavLink>
+    <NavLink to='/watch' replace className={({ isActive }) => clsx(isActive && styles.active)}>
+      {({ isActive }) => (
+        <Button
+          icon='PLAY'
+          as='span'
+          animateClassName={styles.btnAnimate}
+          cancelAnimation={!isActive}
+        />
+      )}
+    </NavLink>
     <NavLink to='/account' replace className={({ isActive }) => clsx(isActive && styles.active)}>
       {({ isActive }) => (
         <Button

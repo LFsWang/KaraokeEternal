@@ -15,6 +15,7 @@ import { clearErrorMessage, setFooterHeight, setHeaderHeight } from 'store/modul
 
 const CoreLayout = () => {
   const isPlayerRoute = useMatch('/player')
+  const isWatchRoute = useMatch('/watch')
   const dispatch = useAppDispatch()
   const headerRef = useRef<HTMLDivElement>(null)
   const navRef = useRef<HTMLDivElement>(null)
@@ -38,7 +39,7 @@ const CoreLayout = () => {
 
       <Routes />
 
-      {!isPlayerRoute && <Navigation ref={navRef} />}
+      {!isPlayerRoute && !isWatchRoute && <Navigation ref={navRef} />}
 
       <SongInfo />
 

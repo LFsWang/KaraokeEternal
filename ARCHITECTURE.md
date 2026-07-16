@@ -67,7 +67,8 @@
 - 音訊統一走 Web Audio:`createMediaElementSource` → GainNode(音量 × ReplayGain)→ destination;同 source 分接 butterchurn 視覺化。
 - 遠端指令:play / pause / next / replay / volume / options(cdgAlpha、cdgSize、mp4Alpha、visualizer)。無 pitch/tempo。
 - Player 每 1s 回報 `PLAYER_EMIT_STATUS` → server 記錄並廣播 `PLAYER_STATUS`。
-- 媒體串流:`GET /api/media/:mediaId?type=cdg|audio|video`(admin only);client 不知道 relPath。
+- 媒體串流:`GET /api/media/:mediaId?type=cdg|audio|video`(任何登入使用者,2026-07 為 /watch 放寬,原 admin only);client 不知道 relPath。
+- **顯示圖層**(由下往上):butterchurn visualizer(音訊反應式 WebGL 動態背景,只在 cdg 或 mp4 去背時啟用)→ backdrop 毛玻璃墊片(定位在歌詞 contentBounds 後,`cdgAlpha`/`mp4Alpha` 控制模糊壓暗)→ 歌詞 canvas(CDG 用 cdgraphics `forceKey` 摳背景色;mp4 去背用 gl-chromakey 自動偵測 key 色,由 path pref `isVideoKeyingEnabled` 決定)→ `PlayerTextOverlay`(**狀態文字非歌詞**:UP NOW / 佇列空 / 錯誤 / 首次播放鍵——播放鍵同時是繞過瀏覽器 autoplay 限制的使用者手勢)。歌詞本體在 CDG 圖形檔或燒在影片裡,app 不自己畫。
 
 ## 點歌資料流
 
@@ -124,6 +125,23 @@
   (fast-fuzzy `ignoreCase` + query 預先 lowercase;區間已 denormalize 回原字串座標)。
 - `server/lib/cli.ts`:子進程(`KES_CHILD_PROCESS`)直接採用 `KES_ENV_JSON` 不重跑 yargs;
   `main.ts` fork 時 spread `process.env`(否則 scanner 無 PATH 找不到 ffmpeg)。
+
+### 觀看頁 /watch(follower,2026-07)
+
+- 場景:現場電視接主 player,其他螢幕(如 Discord 直播機)開 `/watch` 唯讀跟播;容許秒級延遲。
+- **零新 socket action**:`status`/`queue` slice 本來就是全域廣播(`PLAYER_STATUS` ~1Hz 含
+  queueId/isPlaying/position;`QUEUE_PUSH` 含 mediaId),follower 純讀 state 驅動本地 `<video>`:
+  `status.queueId → queue.entities[].mediaId → <video src>`;isPlaying 對應 play/pause;
+  漂移 >2s 才 seek 校正(`SYNC_TOLERANCE`,涵蓋中途加入/replay/緩衝落後)。
+- 元件:`src/routes/Watch/`(WatchView 骨架仿 PlayerView 但不注入 player slices;WatchPlayer
+  純 `<video>` 無 Web Audio/visualizer/去背;WatchUpNow 開場 5s 顯示歌名/歌手/點歌人後淡出)。
+  進頁需點大播放鍵(autoplay 手勢);音量/全螢幕皆本地,不 emit;閒置 3s 藏控制列與游標(利於擷取)。
+- Server 端配合:media 串流 GET 放寬為任何登入使用者(`/prefer` 仍 admin);
+  `PLAYER_EMIT_STATUS`/`PLAYER_EMIT_LEAVE` 加 isAdmin 守門(非 admin 永遠不會污染
+  `_lastPlayerStatus`/`isPlayerPresent`);serverWorker SPA fallback 加 `watch`。
+- v1 不做:CDG 跟隨(顯示 FORMAT NOT SUPPORTED)、ReplayGain(`video.volume` 無法 >1)、
+  koa-range 磁碟讀取放大優化(它把整個 stream 從頭讀起丟棄到 start;follower seek 少,
+  留給之後的預覽功能一起修——預覽是 seek 密集型)。
 
 ### Docker 發布(2026-07)
 
