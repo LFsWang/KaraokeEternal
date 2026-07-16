@@ -1,8 +1,10 @@
 name: docker
 
+# builds from the long-lived `mod` branch -- `main` mirrors upstream and is
+# never modified; all fork changes are maintained on `mod`
 on:
   push:
-    branches: [main]
+    branches: [mod]
     tags: ['v*']
   workflow_dispatch:
 
@@ -29,7 +31,7 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository_owner }}/karaoke-eternal
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/mod' }}
             type=ref,event=tag
             type=ref,event=branch
             type=sha

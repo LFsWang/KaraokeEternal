@@ -81,6 +81,13 @@
 - `npm test`(vitest)/ `npm run typecheck` / `npm run lint`
 - DB 檔:`{KES_PATH_DATA}/database.sqlite3`
 
+## 分支策略
+
+- `main`:**鏡像上游 bhj/KaraokeEternal,永不直接修改**;同步上游用
+  `git fetch upstream && git checkout main && git merge --ff-only upstream/main`。
+- `mod`:**長期維護分支**,所有 fork 功能都在這裡;新功能開 feature branch 合進 `mod`。
+  吸收上游更新時把 `main` merge 進 `mod`。Docker image 也從 `mod` 發布(見下)。
+
 ## 魔改功能(fork 新增)
 
 ### 歌曲縮圖(2026-07,經 code review 重構)
@@ -117,7 +124,7 @@
 - `.dockerignore` 要保守:client build 會 import `CHANGELOG.md`(About 頁)與
   `docs/assets/fonts`(webpack alias),不能整包排除。
 - CI:`.github/workflows/docker.yml` 推 `ghcr.io/lfswang/karaoke-eternal`
-  (linux/amd64;push main → `latest`、tag `v*`、branch、sha)。
+  (linux/amd64;**push `mod` → `latest`**、tag `v*`、branch、sha;`main` 不觸發)。
   首次發布後記得到 GitHub Packages 把 package 設為 public,否則另一台裝置要
   `docker login ghcr.io` 才拉得到。
 - 範例 compose:`docker-compose.example.yml`(媒體掛 `/mnt/karaoke:ro`,
